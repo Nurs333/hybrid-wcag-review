@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import patch
 
 from streamlit.testing.v1 import AppTest
-from altreview import capture, demo, semantic, storage
+from altreview import capture, demo, semantic, storage, vision
 
 
 class InterfaceTests(unittest.TestCase):
@@ -14,7 +14,9 @@ class InterfaceTests(unittest.TestCase):
             run = capture.scan(markup=demo.page(), capture_limit=2)
             value = {'decision': 'issue', 'purpose': 'informative', 'reason': 'The description contradicts the visible scene.',
                      'evidence': ['The visible illustration shows mountains.'], 'limitations': ''}
-            with patch.object(capture, 'scan_in_worker', return_value=run), patch.object(semantic, '_assess_local', return_value=(value, {'device': 'test'})) as model:
+            notes = {'observation': {'scene': 'A mountain illustration.', 'visible_text': [], 'limitations': ''},
+                     'provenance': {'test': True}}
+            with patch.object(capture, 'scan_in_worker', return_value=run), patch.object(vision, 'observe', return_value=notes), patch.object(semantic, '_assess_local', return_value=(value, {'device': 'test'})) as model:
                 at = AppTest.from_file(str(Path(__file__).resolve().parents[1] / 'app.py'), default_timeout=20).run()
                 next(b for b in at.button if b.label == 'Try the built-in demo').click().run()
                 next(b for b in at.button if b.label == 'Assess captured images with local Qwen').click().run()
@@ -27,6 +29,12 @@ class InterfaceTests(unittest.TestCase):
                 saved = storage.load(storage.run_directory(run) / 'scan.json')
                 self.assertEqual(saved['images'][0]['model_assessment']['decision'], 'issue')
                 self.assertNotIn('review', saved['images'][0])
+                with patch.object(semantic, '_assess_local', return_value=({**value, 'decision': 'pass'}, {'device': 'test'})):
+                    # New context forces a new result; the single-image action must refresh the table too.
+                    at.session_state['scan']['images'][0]['nearby_text'] = 'Changed page context'
+                    next(b for b in at.button if b.label == 'Assess this image and its alternative').click().run()
+                    self.assertFalse(at.exception)
+                    self.assertEqual(at.dataframe[0].value.iloc[0]['Model suggestion'], 'pass')
 
     def test_demo_inspection_filter_and_review_survive_reruns(self):
         with TemporaryDirectory() as tmp, patch.object(storage, 'RUNS', Path(tmp)):

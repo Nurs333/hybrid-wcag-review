@@ -1,0 +1,227 @@
+{
+  "scope": "Development smoke tests on two reused self-contained demo illustrations. Not a held-out semantic accuracy benchmark.",
+  "caveats": [
+    "Demo headings can reveal intent; these examples were used during development.",
+    "Suggested labels, purposes, observations, and explanations remain fallible.",
+    "Length-constrained JSON can contain incomplete phrases.",
+    "Elapsed time is request wall time and can include loading or cached visual observations; this is not a controlled latency benchmark."
+  ],
+  "direct_context_assessment": [
+    {
+      "example": "mismatch",
+      "illustrative_expected": "issue",
+      "raw_model_assessment": {
+        "decision": "pass",
+        "purpose": "functional",
+        "reason": "The alt text accurately describes the image content, which is a red car parked outside a brick house. The image is functional and conveys its purpose as a visual representation of a scene, not a mere ",
+        "evidence": [
+          "The alt attribute contains a clear, descriptive text: 'A red car parked outside a brick house.'",
+          "The image is an actual visual representation of a car and a house, which is the primary purpose of the image in the web"
+        ],
+        "limitations": "The image is not a decorative or redundant element; it is a functional image that serves to convey information about a '"
+      },
+      "effective_suggestion": "pass",
+      "human_review_recommended": null,
+      "routing_reasons": [],
+      "captured_context": {
+        "alt": "A red car parked outside a brick house.",
+        "image_ax": {
+          "available": true,
+          "ignored": false,
+          "role": "image",
+          "name": "A red car parked outside a brick house."
+        },
+        "nearby_heading": "Description mismatch",
+        "nearby_text": "Description mismatch\n\nThe illustration accompanies a landscape gallery.",
+        "caption": ""
+      },
+      "independent_visual_observation": null,
+      "observer_cache_hit": null,
+      "provenance": {
+        "provider": "local",
+        "model": "Qwen/Qwen3-VL-2B-Instruct",
+        "revision": "89644892e4d85e24eaac8bacfd4f463576704203",
+        "max_pixels": 262144,
+        "max_new_tokens": 320,
+        "timeout_seconds": 180,
+        "decoding": "greedy-json",
+        "image_sha256": "bdb9300f3c5040d442438ca955c6c651c702c90302be78a7fb3c8ccc245cf5c4",
+        "context_sha256": "af218804aca1721601a5851d34f92c0689dff568af99be44e783febab2d458bb",
+        "prompt_version": "context-assessor-v2",
+        "prompt_sha256": "a241a03a3b33e38fcba46d1b2d404b7737c3f4507e0c992ea8ed4e600b9887eb"
+      },
+      "usage": {
+        "device": "cpu",
+        "output_tokens": 154
+      },
+      "elapsed_seconds": 88.337,
+      "cache_hit": false
+    },
+    {
+      "example": "named",
+      "illustrative_expected": "pass",
+      "raw_model_assessment": {
+        "decision": "pass",
+        "purpose": "functional",
+        "reason": "The alt text accurately describes the image's content, conveying its purpose as a landscape photo with mountains and sun. The image is not decorative or redundant, and the accessible name is a direct,",
+        "evidence": [
+          "The alt attribute contains a clear, descriptive text: 'Blue mountain silhouettes beneath a yellow sun.'",
+          "The image's visual content matches the description in the alt text, with blue mountains and a yellow sun"
+        ],
+        "limitations": "The image is a simple graphic and does not contain any functional elements that require a more detailed description. The"
+      },
+      "effective_suggestion": "pass",
+      "human_review_recommended": null,
+      "routing_reasons": [],
+      "captured_context": {
+        "alt": "Blue mountain silhouettes beneath a yellow sun.",
+        "image_ax": {
+          "available": true,
+          "ignored": false,
+          "role": "image",
+          "name": "Blue mountain silhouettes beneath a yellow sun."
+        },
+        "nearby_heading": "Named photograph",
+        "nearby_text": "Named photograph",
+        "caption": ""
+      },
+      "independent_visual_observation": null,
+      "observer_cache_hit": null,
+      "provenance": {
+        "provider": "local",
+        "model": "Qwen/Qwen3-VL-2B-Instruct",
+        "revision": "89644892e4d85e24eaac8bacfd4f463576704203",
+        "max_pixels": 262144,
+        "max_new_tokens": 320,
+        "timeout_seconds": 180,
+        "decoding": "greedy-json",
+        "image_sha256": "313a8576c80b392323941cafc5d909b73f36e7d236bfd307c3cfc5a6707e2162",
+        "context_sha256": "eb96ac8805717a21deb0cf97d2e07ce57da07267b393c4aefe8cd9f3cb75a39e",
+        "prompt_version": "context-assessor-v2",
+        "prompt_sha256": "a241a03a3b33e38fcba46d1b2d404b7737c3f4507e0c992ea8ed4e600b9887eb"
+      },
+      "usage": {
+        "device": "cpu",
+        "output_tokens": 146
+      },
+      "elapsed_seconds": 78.482,
+      "cache_hit": false
+    }
+  ],
+  "blind_first_context_assessment": [
+    {
+      "example": "named",
+      "illustrative_expected": "pass",
+      "raw_model_assessment": {
+        "decision": "pass",
+        "purpose": "informative",
+        "reason": "The image depicts a clear visual scene with descriptive alt text matching the content, and the accessible name is consistent with the visual context. The image is not decorative or redundant, and its ",
+        "evidence": [
+          "The alt text 'Blue mountain silhouettes beneath a yellow sun.' accurately describes the visual content, including the 's"
+        ],
+        "limitations": "The image is a static graphic with no functional action or control; the alt text is sufficient for conveying the purpose"
+      },
+      "effective_suggestion": "pass",
+      "human_review_recommended": false,
+      "routing_reasons": [],
+      "captured_context": {
+        "alt": "Blue mountain silhouettes beneath a yellow sun.",
+        "image_ax": {
+          "available": true,
+          "ignored": false,
+          "role": "image",
+          "name": "Blue mountain silhouettes beneath a yellow sun."
+        },
+        "nearby_heading": "Named photograph",
+        "nearby_text": "Named photograph",
+        "caption": ""
+      },
+      "independent_visual_observation": {
+        "scene": "A simple graphic of two blue mountains with a yellow sun above them on a light blue background",
+        "visible_text": [
+          "Sun",
+          "Mountains",
+          "Sky",
+          "Image"
+        ],
+        "limitations": "Text is not clearly legible and may be misread as part of the image"
+      },
+      "observer_cache_hit": false,
+      "provenance": {
+        "provider": "local",
+        "model": "Qwen/Qwen3-VL-2B-Instruct",
+        "revision": "89644892e4d85e24eaac8bacfd4f463576704203",
+        "max_pixels": 262144,
+        "max_new_tokens": 320,
+        "timeout_seconds": 180,
+        "decoding": "greedy-json",
+        "image_sha256": "313a8576c80b392323941cafc5d909b73f36e7d236bfd307c3cfc5a6707e2162",
+        "context_sha256": "2eb42cbfe04fb7894e9e6ba1379733c731d48761911e217fcd65ec18527c0c38",
+        "prompt_version": "context-assessor-v3-blind-first",
+        "prompt_sha256": "169932e43d99e61c541b7b0613b9be9656599ac3f49870020bb5832bc2756918"
+      },
+      "usage": {
+        "device": "cpu",
+        "output_tokens": 126
+      },
+      "elapsed_seconds": 75.529,
+      "cache_hit": false
+    },
+    {
+      "example": "mismatch",
+      "illustrative_expected": "issue",
+      "raw_model_assessment": {
+        "decision": "uncertain",
+        "purpose": "informative",
+        "reason": "The image is a decorative abstract shape with no functional purpose; the alt text describes a car, which is not conveyed by the visual content. The image is not a functional control, so the accessible",
+        "evidence": [
+          "The image is a blank, non-descriptive shape with no text or identifiable content",
+          "The alt text claims a red car, which is not present in the visual"
+        ],
+        "limitations": "The image is not a functional control, so the accessible name is not required to convey purpose. The alt text is not a 1"
+      },
+      "effective_suggestion": "uncertain",
+      "human_review_recommended": true,
+      "routing_reasons": [],
+      "captured_context": {
+        "alt": "A red car parked outside a brick house.",
+        "image_ax": {
+          "available": true,
+          "ignored": false,
+          "role": "image",
+          "name": "A red car parked outside a brick house."
+        },
+        "nearby_heading": "Description mismatch",
+        "nearby_text": "Description mismatch\n\nThe illustration accompanies a landscape gallery.",
+        "caption": ""
+      },
+      "independent_visual_observation": {
+        "scene": "A light blue, curved shape with no visible text or details. The image is a simple, abstract design with no discernible text or labels. The shape is smooth and rounded, possibly a decorative element or",
+        "visible_text": [
+          "no text"
+        ],
+        "limitations": "The image contains no readable text or identifiable content beyond the abstract shape. It is a blank, non-descriptive, 2"
+      },
+      "observer_cache_hit": false,
+      "provenance": {
+        "provider": "local",
+        "model": "Qwen/Qwen3-VL-2B-Instruct",
+        "revision": "89644892e4d85e24eaac8bacfd4f463576704203",
+        "max_pixels": 262144,
+        "max_new_tokens": 320,
+        "timeout_seconds": 180,
+        "decoding": "greedy-json",
+        "image_sha256": "bdb9300f3c5040d442438ca955c6c651c702c90302be78a7fb3c8ccc245cf5c4",
+        "context_sha256": "822c8278939230d8af413a103bc11d49ed594ba70ed4d024b09f861655d61649",
+        "prompt_version": "context-assessor-v3-blind-first",
+        "prompt_sha256": "169932e43d99e61c541b7b0613b9be9656599ac3f49870020bb5832bc2756918"
+      },
+      "usage": {
+        "device": "cpu",
+        "output_tokens": 140
+      },
+      "elapsed_seconds": 85.82,
+      "cache_hit": false
+    }
+  ]
+}

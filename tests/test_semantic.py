@@ -35,6 +35,11 @@ class SemanticContracts(unittest.TestCase):
         self.path = Path(self.temp.name) / "pixels.png"
         self.path.write_bytes(b"mock model pixels")
         self.row = sample_row()
+        self.notes = {"observation": {"scene": "A dog in a park.", "visible_text": [], "limitations": ""},
+                      "provenance": {"test_observer": True}, "usage": {}, "elapsed_seconds": 0, "cache_hit": False}
+        observer_patch = patch.object(vision, "observe", return_value=self.notes)
+        self.observer = observer_patch.start()
+        self.addCleanup(observer_patch.stop)
 
     def test_context_contains_name_and_control_but_no_labels_or_prior_judgments(self):
         self.row.update(control_ref="control_1", control_ax={"available": True, "role": "link", "name": "Adopt a dog"},
@@ -74,6 +79,27 @@ class SemanticContracts(unittest.TestCase):
             self.row["review"] = {"decision": "issue"}
             self.assertTrue(semantic.assess(self.path, self.row)["cache_hit"])
             self.assertEqual(model.call_count, 1)
+
+    def test_visual_stage_is_blind_and_changed_observations_invalidate_comparison(self):
+        with patch.object(semantic, "_assess_local", return_value=(suggestion(), {})) as model:
+            first = semantic.assess(self.path, self.row)
+            self.observer.assert_called_once_with(self.path)
+            self.assertEqual(first["context"]["independent_visual_observation"]["scene"], "A dog in a park.")
+            self.notes["observation"]["scene"] = "A cat on a sofa."
+            second = semantic.assess(self.path, self.row)
+            self.assertFalse(second["cache_hit"])
+            self.assertEqual(model.call_count, 2)
+
+    def test_comparison_stage_has_no_pixels_and_observer_failure_never_becomes_pass(self):
+        with patch.object(vision, "_generate_local", return_value=(suggestion(), {})) as generator:
+            semantic._assess_local(self.path, {"alt": "description", "independent_visual_observation": self.notes["observation"]})
+            self.assertIsNone(generator.call_args.args[0])
+        self.observer.side_effect = RuntimeError("blind observer failed")
+        with patch.object(semantic, "_assess_local") as model:
+            with self.assertRaises(RuntimeError):
+                semantic.assess(self.path, self.row)
+            model.assert_not_called()
+            self.assertFalse((Path(self.temp.name) / "assessments").exists())
 
     def test_model_pass_cannot_clear_browser_finding_or_human_decision(self):
         self.row["findings"] = [{"check": "control_name", "summary": "Unnamed link"}]

@@ -22,10 +22,18 @@ Mocked observer and semantic-assessor tests verify integration contracts only. T
 
 The local vision assistant is an experimental observation tool. It has no measured accessibility-classification accuracy in this rebuild. One successful inference only verifies loading, generation, parsing, and persistence; it does not establish description quality.
 
-The context assessor is a newer, separate experiment: it sees pixels plus the captured alternative and page context, then suggests issue/pass/uncertain. The ACT name-only score and the older observer smoke test do not validate these judgments. The fixed human-review recommendation policy has not been shown to save review time or optimally allocate tasks. A model-suggested pass must not be counted as a verified semantic pass.
+The context assessor is a newer, separate experiment: it first obtains a blind pixel-only observation, then compares that unverified observation with the captured alternative and page context in a separate text-only call, suggesting issue/pass/uncertain. The ACT name-only score and the older observer smoke test do not validate these judgments. The fixed human-review recommendation policy has not been shown to save review time or optimally allocate tasks. A model-suggested pass must not be counted as a verified semantic pass.
 
 A future semantic benchmark should use independently labeled image-plus-page-context examples, keep a frozen test split separate from prompt development, report abstentions and false positives, and compare a structural baseline with any proposed semantic judge. Do not transplant the prototype's small synthetic or OpenAI scores onto this local observer.
 
 ### Local inference smoke test
 
 `docs/observer-smoke.json` records a real CPU call using the pinned Qwen weights on a Breka cake image from the earlier capture investigation. It completed in 42.09 seconds with 77 output tokens. The scene broadly describes the cake, but the `visible_text` field invents object words such as "strawberry" and "plate" rather than transcribing printed text. This is a known failure, not a passing semantic test. No accessibility accuracy is claimed. Those text guesses are explicitly marked unverified in the UI.
+
+### Context-assessor development smoke tests
+
+[Recorded outputs](semantic-smoke.json) preserve two direct-assessment attempts and the subsequent blind-first attempts using the same pinned local Qwen weights on CPU. The matching illustration was suggested pass. The direct image-plus-alt call also suggested pass for an unrelated car description, inventing a car from the alternative. After separating blind visual observation from text comparison, the mismatched example was suggested uncertain and recommended for human review, rather than silently passed. This is an abstention, not a correctly classified issue.
+
+The blind scene description identified mountains and a sun, but its text-label guesses were hallucinated; the comparison also made unsupported claims about a blank/abstract image and produced some incomplete phrases at length limits. The model's taxonomy and explanation are not verified just because JSON validates. These two reused demo cases informed development, have descriptive headings, and establish no independent accuracy or generalization score.
+
+An earlier 120-second comparison attempt ended with incomplete JSON. The final comparison contract uses a shorter response schema, a 320-token budget, and a 180-second generation allowance; the pixel-only observer retains its original limits. Software tests validate failure handling, not reliable semantic judgment.

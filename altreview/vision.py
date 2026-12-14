@@ -57,16 +57,21 @@ def _local_model():
     return model, processor, device, dtype
 
 
-def _generate_local(path, prompt, schema, max_new_tokens=256):
+def _generate_local(path, prompt, schema, max_new_tokens=256, timeout_seconds=120):
     """Shared bounded inference; callers supply their own task, schema and cache."""
     from PIL import Image
     import torch
     from lmformatenforcer import JsonSchemaParser
     from lmformatenforcer.integrations.transformers import build_transformers_prefix_allowed_tokens_fn
     model, processor, device, dtype = _local_model()
-    picture = Image.open(path).convert("RGB")
-    picture.thumbnail((1024, 1024))
-    messages = [{"role": "user", "content": [{"type": "image", "image": picture}, {"type": "text", "text": prompt}]}]
+    content = []
+    if path is not None:
+        with Image.open(path) as opened:
+            picture = opened.convert("RGB")
+        picture.thumbnail((1024, 1024))
+        content.append({"type": "image", "image": picture})
+    content.append({"type": "text", "text": prompt})
+    messages = [{"role": "user", "content": content}]
     inputs = processor.apply_chat_template(messages, tokenize=True, add_generation_prompt=True,
         return_dict=True, return_tensors="pt")
     grid = inputs.get("image_grid_thw")
@@ -77,7 +82,7 @@ def _generate_local(path, prompt, schema, max_new_tokens=256):
               for key, value in inputs.items()}
     prefix = build_transformers_prefix_allowed_tokens_fn(processor.tokenizer, JsonSchemaParser(schema.model_json_schema()))
     with torch.inference_mode():
-        generated = model.generate(**inputs, max_new_tokens=max_new_tokens, max_time=120, do_sample=False,
+        generated = model.generate(**inputs, max_new_tokens=max_new_tokens, max_time=timeout_seconds, do_sample=False,
             prefix_allowed_tokens_fn=prefix)
     raw = processor.tokenizer.decode(generated[0, inputs["input_ids"].shape[1]:], skip_special_tokens=True)
     return schema.model_validate_json(raw).model_dump(), {"device": device,

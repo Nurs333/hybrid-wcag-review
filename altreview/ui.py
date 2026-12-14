@@ -34,6 +34,8 @@ def _model_assessment(row):
         return
     assessment = result["assessment"]
     st.markdown(f'**Suggested content decision: {result["decision"]} · experimental**')
+    if result.get("visual_observation"):
+        st.caption("Independent pixel-only observation: " + result["visual_observation"]["observation"]["scene"])
     st.write(assessment["reason"])
     st.caption(f'Model-inferred purpose: {assessment["purpose"]}. This purpose has not been independently verified.')
     for evidence in assessment["evidence"]:
@@ -89,15 +91,16 @@ def _inspector(run, row):
             st.code(row.get("markup", ""), language="html")
     st.divider()
     st.subheader("Experimental description assessment")
-    st.caption("Local Qwen compares these pixels with the captured name, alt, caption, nearby text, and enclosing control. It suggests issue, pass, or uncertain. Suggestions can be wrong; they do not override browser findings or your decision.")
+    st.caption("Qwen first describes pixels without seeing the alt. A separate comparison uses those unverified observations, the captured name, alt, caption, nearby text, and enclosing control to suggest issue, pass, or uncertain. Suggestions can be wrong and do not override browser findings or your decision.")
     if st.button("Assess this image and its alternative", disabled=not row.get("capture_file"), type="primary"):
         try:
-            with st.spinner("Comparing the image with its text alternative and context…"):
+            with st.spinner("Observing the pixels, then comparing their description with the alternative and context…"):
                 semantic.add_assessment(run, row)
         except Exception as error:
             row.pop("model_assessment", None)
             row["model_assessment_error"] = str(error)[:300]
             storage.save(run)
+        st.rerun()
     _model_assessment(row)
     st.divider()
     st.subheader("Optional visual assistant")
@@ -186,7 +189,7 @@ def main():
     st.caption(run["url"])
     count = summary(run)
     cols = st.columns(4)
-    for col, label, value in zip(cols, ["Elements inventoried", "With browser name evidence", "Images with findings", "Visual captures"],
+    for col, label, value in zip(cols, ["Elements inventoried", "With browser name evidence", "Images with naming findings", "Visual captures"],
         [f'{count["inventoried"]} / {count["discovered"]}', count["name_evidence_available"], count["images_with_findings"], count["visual_captures"]]):
         col.metric(label, value)
     st.caption(f'{count["model_assessments"]} model suggestions · {count["model_issue"]} issue · {count["model_pass"]} pass · {count["model_uncertain"]} uncertain. These are experimental suggestions, not verified accessibility results.')
