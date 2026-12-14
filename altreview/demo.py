@@ -15,6 +15,7 @@ def page():
     <section><h2>Unnamed image link</h2><figure><a href="#gallery">{image('id="unnamed-link" alt=""')}</a><figcaption>Photo gallery</figcaption></figure></section>
     <section><h2>Text inside the link</h2><a href="#gallery">{image('id="named-link" alt=""')}Open the photo gallery</a></section>
     <section><h2>Filename alternative</h2>{image('id="filename" alt="IMG_0421.jpg"')}<p>A name can be present while its quality needs review.</p></section>
+    <section><h2>Description mismatch</h2>{image('id="mismatch" alt="A red car parked outside a brick house."')}<p>The illustration accompanies a landscape gallery.</p></section>
     <section><h2>Title alternative</h2>{image('id="title-name" title="Mountain illustration"')}</section>
     <section><h2>ARIA label</h2><div role="img" aria-label="Mountain illustration" style="width:240px;height:150px;background:#dbeafe"></div></section>
     <section><h2>Hidden copy</h2><div style="display:none">{image('id="hidden"')}</div><p>Hidden content is inventoried separately.</p></section>

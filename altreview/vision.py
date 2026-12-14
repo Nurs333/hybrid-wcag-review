@@ -57,7 +57,8 @@ def _local_model():
     return model, processor, device, dtype
 
 
-def _observe_local(path):
+def _generate_local(path, prompt, schema, max_new_tokens=256):
+    """Shared bounded inference; callers supply their own task, schema and cache."""
     from PIL import Image
     import torch
     from lmformatenforcer import JsonSchemaParser
@@ -65,7 +66,7 @@ def _observe_local(path):
     model, processor, device, dtype = _local_model()
     picture = Image.open(path).convert("RGB")
     picture.thumbnail((1024, 1024))
-    messages = [{"role": "user", "content": [{"type": "image", "image": picture}, {"type": "text", "text": PROMPT}]}]
+    messages = [{"role": "user", "content": [{"type": "image", "image": picture}, {"type": "text", "text": prompt}]}]
     inputs = processor.apply_chat_template(messages, tokenize=True, add_generation_prompt=True,
         return_dict=True, return_tensors="pt")
     grid = inputs.get("image_grid_thw")
@@ -74,13 +75,17 @@ def _observe_local(path):
         raise RuntimeError("The processor exceeded the configured visual pixel budget.")
     inputs = {key: value.to(device=device, dtype=dtype) if value.is_floating_point() else value.to(device)
               for key, value in inputs.items()}
-    prefix = build_transformers_prefix_allowed_tokens_fn(processor.tokenizer, JsonSchemaParser(Observation.model_json_schema()))
+    prefix = build_transformers_prefix_allowed_tokens_fn(processor.tokenizer, JsonSchemaParser(schema.model_json_schema()))
     with torch.inference_mode():
-        generated = model.generate(**inputs, max_new_tokens=256, max_time=120, do_sample=False,
+        generated = model.generate(**inputs, max_new_tokens=max_new_tokens, max_time=120, do_sample=False,
             prefix_allowed_tokens_fn=prefix)
     raw = processor.tokenizer.decode(generated[0, inputs["input_ids"].shape[1]:], skip_special_tokens=True)
-    return Observation.model_validate_json(raw).model_dump(), {"device": device,
+    return schema.model_validate_json(raw).model_dump(), {"device": device,
         "output_tokens": len(generated[0]) - inputs["input_ids"].shape[1]}
+
+
+def _observe_local(path):
+    return _generate_local(path, PROMPT, Observation)
 
 
 def _observe_openai(path):

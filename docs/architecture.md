@@ -18,6 +18,18 @@ The same literal observation schema is used for local and paid providers. Local 
 
 The model cannot clear a finding or set `content_review` to passed. A reviewer can optionally record a separate issue/pass/uncertain decision, with a timestamp. The default content state is not reviewed, even for plausible non-empty alternatives.
 
+## Experimental context assessment
+
+`semantic.assess` is a separate task from `vision.observe`. It consumes the successful image capture plus a bounded allowlist of captured DOM text and computed browser names. No browser verdict, expected answer, previous model answer, or human review enters the prompt. It shares the pinned local Qwen runtime but uses a distinct instruction, schema, 512-token budget, and cache namespace.
+
+`Assessment` validates a suggested issue/pass/uncertain decision, model-inferred purpose, reason, evidence, and limitations. JSON validity is not semantic correctness. Image text and HTML are untrusted evidence, and prompt instructions do not guarantee resistance to prompt injection.
+
+The cache key includes the image hash, consumed-context hash, model revision, prompt/schema, and settings. Raw successful model output is cached; the conservative routing decision is recalculated against current record facts. Partial captures, additional assessor-side truncation, or a model's unresolved purpose become uncertain. A model pass cannot clear a browser finding or unavailable browser name evidence. Model issue/uncertain and structural findings recommend human review. This is a fixed heuristic policy, not adaptive allocation or a confidence-calibrated model.
+
+`semantic.assess_run` handles captured images regardless of existing alt quality or structural findings, up to an explicit limit. It checkpoints each result, keeps errors unresolved, and continues after per-image failures. There is no paid fallback. Streamlit supports one-image and batch requests; the CLI uses `python -m altreview assess SCAN_JSON --limit 12`.
+
+Raw model assessments, effective suggestions, browser findings, and human decisions occupy separate record fields. Neither model task writes a human label or mutates the browser checks. The UI and HTML/JSON exports retain all layers, including disagreements and provenance.
+
 ## Persistence and exports
 
 Every scan uses a fresh UUID under `runs/v2/`. Captures are relative filenames; scan identifiers and capture filenames are constrained before filesystem access. Checkpoints are written by atomic rename. Exports escape website text and HTML. Model outputs and reviewer decisions stay separate from browser evidence.

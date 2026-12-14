@@ -1,0 +1,61 @@
+# Experimental description assessment
+
+## What changed
+
+AltReview can now request a contextual judgment from the existing pretrained local Qwen3-VL-2B model. The earlier pixel-only observer remains available. This is inference with a new task instruction, not training or fine-tuning.
+
+1. Scan a page and capture images.
+2. Click **Assess captured images with local Qwen**, or assess a selected image.
+3. Inspect the suggested issue/pass/uncertain decision, model-inferred purpose, reason, evidence, limitations, and review recommendation.
+4. Optionally record your own judgment separately. A model suggestion never counts as a human label.
+
+Assessment includes all captured images within the requested budget, regardless of whether their alt is missing, generic, descriptive, or already flagged by a naming check. Images without screenshots retain browser evidence but get no semantic suggestion. Capturing 12 of 100 images does not provide semantic coverage of the other 88.
+
+## Input and output
+
+The assessor sees the screenshot, raw alt, title/ARIA attributes, computed image/control names and roles, caption, local heading/text, image-element HTML, and control type/destination. Each field has an explicit length limit. Nearby context was already bounded during capture; material elsewhere on the page may be absent. The input records that limitation and any additional assessor-side truncation.
+
+It never receives a reference label, a saved human decision, previous model notes, or the rule engine's finding list. Captured names and ignored states remain browser evidence; the model is asked to judge semantic adequacy, not recompute DOM facts.
+
+The output rubric is:
+
+| Suggestion | Meaning within the captured evidence |
+|---|---|
+| issue | A specific material omission or misleading alternative is supported by the image and context. |
+| pass | Relevant information or function appears conveyed by the alternative or equivalent available text. This remains a fallible model suggestion. |
+| uncertain | Purpose, relevant content, legibility, or sufficient context could not be established. |
+
+The prompt allows appropriate decorative/redundant empty alt, considers control naming separately, and does not require an exhaustive description of every visual detail. These instructions are design choices, not proof the model follows them reliably.
+
+## Human-review recommendation
+
+The application preserves the raw model response and applies a simple fixed policy:
+
+- Partial capture, additional input truncation, or unresolved model-inferred purpose: effective suggestion is uncertain.
+- Model pass with missing browser image-name evidence or an existing naming finding: effective suggestion is uncertain; preserve the browser finding.
+- Effective issue or uncertain, or any structural finding: human review recommended.
+- Effective pass without a structural finding: no escalation under this heuristic. Users can still review it, and it is not certified correct.
+
+This policy recommends review; it does not assign a reviewer, guarantee every case is reviewed, or optimize cost/quality/time. Model-reported certainty is not treated as a calibrated probability.
+
+## Reproducibility and failure handling
+
+`semantic.py` pins the instruction version and validates a constrained JSON schema. It uses the same pinned model revision as `vision.py`, up to 262,144 visual pixels and 512 new tokens. Generation has a 120-second limit checked between decoding steps after model loading; loading is not bounded by it. Slow or truncated generations can fail validation. Errors remain unresolved and retriable, rather than becoming pass or triggering an API fallback.
+
+Successful outputs retain the exact consumed context, pixel/context hashes, prompt version/hash, model/revision, decoding settings, runtime device, output token count, and elapsed time. Only matching successful assessments are reused. The observer uses a separate cache because it intentionally sees no alternative/context.
+
+Run the interface or use:
+
+```bash
+python -m altreview demo
+python -m altreview assess runs/v2/SCAN_ID/scan.json --limit 12
+python -m altreview export runs/v2/SCAN_ID/scan.json report.html
+```
+
+## What is and is not established
+
+Software tests check input boundaries, cache invalidation, failure behavior, review routing, persistence, exports, and interface behavior using mocked model outputs. They do not establish that Qwen's semantic decisions are accurate.
+
+The existing 18-case ACT result measures an atomic browser naming rule, not this feature. The model can hallucinate visible text, misunderstand purpose, follow malicious instructions in page content despite the prompt, overlook equivalent content outside the capture, or pass a misleading description. No whole-page score or compliance claim is produced.
+
+The next evaluation should use independently labeled image-plus-context cases and a frozen test set, compare structural-only, model-assisted, and human-review approaches, and report false alarms, missed issues, abstention, coverage, latency, and review time. Prompt development and small demo examples must remain separate from that final evaluation.

@@ -71,5 +71,8 @@ def summary(run):
         "images_with_findings": sum(bool(r.get("findings")) for r in rows),
         "visual_captures": sum(r.get("capture_status") == "captured" for r in rows),
         "visual_notes": sum(bool(r.get("visual_notes")) for r in rows),
+        "model_assessments": sum(bool(r.get("model_assessment")) for r in rows),
+        **{f"model_{decision}": sum(r.get("model_assessment", {}).get("decision") == decision for r in rows)
+           for decision in ("issue", "pass", "uncertain")},
         "content_not_reviewed": sum(r.get("content_review", {}).get("status") == "not_reviewed" and bool(r.get("layout_visible")) for r in rows),
     }

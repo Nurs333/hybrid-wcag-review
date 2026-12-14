@@ -18,11 +18,24 @@ def main():
     export = sub.add_parser("export", help="Export a saved scan as self-contained HTML")
     export.add_argument("scan", type=Path)
     export.add_argument("output", type=Path)
+    assess = sub.add_parser("assess", help="Explicitly run experimental local Qwen assessment on saved image captures")
+    assess.add_argument("scan", type=Path)
+    assess.add_argument("--limit", type=int, default=12, help="Maximum captured images to assess (1-50)")
     sub.add_parser("benchmark", help="Run the pinned W3C image-name regression fixtures")
     args = parser.parse_args()
     if args.command == "benchmark":
         from .benchmark import evaluate
         print(json.dumps(evaluate(), indent=2))
+    elif args.command == "assess":
+        from .semantic import assess_run
+        run = assess_run(storage.load(args.scan), limit=args.limit,
+                         progress=lambda current, total: print(f"Assessment attempt {current}/{total}", flush=True))
+        print(json.dumps(summary(run), indent=2))
+        for row in run["images"]:
+            if row.get("model_assessment_error"):
+                print(row["id"], "assessment error:", row["model_assessment_error"])
+        if any(r.get("model_assessment_error") for r in run["images"]):
+            raise SystemExit(1)
     elif args.command == "export":
         args.output.write_text(html_report(storage.load(args.scan)), encoding="utf-8")
         print(args.output)

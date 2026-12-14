@@ -6,7 +6,7 @@ import os
 
 import streamlit as st
 
-from . import capture, demo, storage, vision
+from . import capture, demo, semantic, storage, vision
 from .facts import summary
 from .report import html_report
 
@@ -24,6 +24,30 @@ def _start(url=None, captures=12, demonstration=False):
             status.update(label="Capture could not complete", state="error")
             st.error(str(error))
             st.caption("For a missing browser, run: python -m playwright install chromium. Other failures may be page or network errors.")
+
+
+def _model_assessment(row):
+    result = row.get("model_assessment")
+    if not result:
+        if row.get("model_assessment_error"):
+            st.error(f'Context assessment failed: {row["model_assessment_error"]}')
+        return
+    assessment = result["assessment"]
+    st.markdown(f'**Suggested content decision: {result["decision"]} · experimental**')
+    st.write(assessment["reason"])
+    st.caption(f'Model-inferred purpose: {assessment["purpose"]}. This purpose has not been independently verified.')
+    for evidence in assessment["evidence"]:
+        st.write("• " + evidence)
+    if assessment["limitations"]:
+        st.caption(assessment["limitations"])
+    for reason in result["routing_reasons"]:
+        st.warning(reason)
+    if result["human_review_recommended"]:
+        st.info("Human review recommended. No reviewer has been assigned automatically.")
+    else:
+        st.caption("No escalation under this simple policy. The model suggestion is unverified and can still be reviewed.")
+    with st.expander("Assessment inputs, raw model decision, and provenance"):
+        st.json(result)
 
 
 def _inspector(run, row):
@@ -55,7 +79,7 @@ def _inspector(run, row):
             st.caption(check["summary"])
             if ax.get("name"):
                 st.write(ax["name"])
-        st.markdown("**Content quality: not automatically decided**")
+        st.markdown("**Content quality: separate from the name check**")
         for reason in row["content_review"]["reasons"]:
             st.caption(reason)
         with st.expander("Naming sources and captured context"):
@@ -63,6 +87,18 @@ def _inspector(run, row):
                 "caption": row.get("caption"), "nearby_text": row.get("nearby_text"),
                 "captured_at": row.get("name_snapshot_at")})
             st.code(row.get("markup", ""), language="html")
+    st.divider()
+    st.subheader("Experimental description assessment")
+    st.caption("Local Qwen compares these pixels with the captured name, alt, caption, nearby text, and enclosing control. It suggests issue, pass, or uncertain. Suggestions can be wrong; they do not override browser findings or your decision.")
+    if st.button("Assess this image and its alternative", disabled=not row.get("capture_file"), type="primary"):
+        try:
+            with st.spinner("Comparing the image with its text alternative and context…"):
+                semantic.add_assessment(run, row)
+        except Exception as error:
+            row.pop("model_assessment", None)
+            row["model_assessment_error"] = str(error)[:300]
+            storage.save(run)
+    _model_assessment(row)
     st.divider()
     st.subheader("Optional visual assistant")
     st.caption("It describes the captured pixels without seeing the alt text or page HTML. These notes can be wrong; they cannot clear a browser finding or approve content quality.")
@@ -108,7 +144,7 @@ def main():
     st.markdown("""<style>.block-container{max-width:1250px;padding-top:2.7rem}h1{letter-spacing:-.04em}div[data-testid='stMetric']{background:#f2f5fb;border-radius:12px;padding:16px}div[data-testid='stSidebar']{background:#f6f8fc}</style>""", unsafe_allow_html=True)
     st.caption("ALTREVIEW / BROWSER EVIDENCE FIRST")
     st.title("See what assistive technology gets.")
-    st.write("Find missing image and link names, inspect the captured pixels, and keep visual judgment separate from structural evidence.")
+    st.write("Find missing image and link names, request experimental description assessments, and keep model suggestions separate from browser facts and human decisions.")
     with st.sidebar:
         st.header("New scan")
         with st.form("scan_form"):
@@ -144,7 +180,7 @@ def main():
         a, b, c = st.columns(3)
         a.markdown("**1 · Browser facts**\n\nNames come from Chromium's accessibility tree, including ARIA, titles, and text inside links.")
         b.markdown("**2 · Specific findings**\n\nAn empty name is a structural finding. A filename or an empty alt gets a content review prompt.")
-        c.markdown("**3 · Optional visual notes**\n\nUse a local model to describe pixels. Keep its observations separate from verified browser facts.")
+        c.markdown("**3 · Experimental content assessment**\n\nAsk local Qwen to compare captured pixels with their alternative and context. Review its evidence and uncertainty.")
         return
     st.subheader(run["title"])
     st.caption(run["url"])
@@ -153,19 +189,30 @@ def main():
     for col, label, value in zip(cols, ["Elements inventoried", "With browser name evidence", "Images with findings", "Visual captures"],
         [f'{count["inventoried"]} / {count["discovered"]}', count["name_evidence_available"], count["images_with_findings"], count["visual_captures"]]):
         col.metric(label, value)
-    st.caption(f'{count["content_not_reviewed"]} rendered images have no automated content verdict. A present name is not proof that its description is useful.')
+    st.caption(f'{count["model_assessments"]} model suggestions · {count["model_issue"]} issue · {count["model_pass"]} pass · {count["model_uncertain"]} uncertain. These are experimental suggestions, not verified accessibility results.')
     for warning in run.get("warnings", []):
         st.warning(warning)
     if not run["images"]:
         st.info("No supported image elements were found. This does not mean the page contains no visual content.")
         return
+    eligible = sum(r.get("capture_status") == "captured" for r in run["images"])
+    st.caption(f'Context assessment can process {eligible} captured images, including descriptive alts and images with browser findings. Uncaptured images are not model-assessed. Local inference may take several minutes per image; cached successful assessments are reused only for matching pixels, context, and model settings.')
+    if st.button("Assess captured images with local Qwen", disabled=not eligible):
+        with st.status("Assessing captured images…", expanded=True) as status:
+            progress = st.empty()
+            semantic.assess_run(run, limit=50, progress=lambda current, total: progress.caption(f"Assessed attempts: {current} / {total}"))
+            errors = sum(bool(r.get("model_assessment_error")) for r in run["images"])
+            status.update(label="Assessment attempts complete" if not errors else f"Assessment attempts complete · {errors} errors", state="complete" if not errors else "error", expanded=bool(errors))
+        st.rerun()
     mode = st.radio("Show", ["All images", "Structural findings", "Content review"], horizontal=True)
     rows = [r for r in run["images"] if mode == "All images" or (mode == "Structural findings" and r["findings"]) or (mode == "Content review" and r["layout_visible"])]
     if rows:
         st.dataframe([{"Image": r["id"], "Image name": r.get("image_ax", {}).get("name", ""),
             "Control name": r.get("control_ax", {}).get("name", ""),
             "Browser findings": len(r["findings"]), "Alt": r["alt_kind"], "Capture": r["capture_status"],
-            "Content": r.get("review", {}).get("decision", "Not reviewed")} for r in rows], hide_index=True, width="stretch")
+            "Model suggestion": r.get("model_assessment", {}).get("decision", "Error" if r.get("model_assessment_error") else "Not assessed"),
+            "Review recommended": r.get("model_assessment", {}).get("human_review_recommended"),
+            "Human decision": r.get("review", {}).get("decision", "Not reviewed")} for r in rows], hide_index=True, width="stretch")
         selected_id = st.selectbox("Inspect image", [r["id"] for r in rows])
         _inspector(run, next(r for r in rows if r["id"] == selected_id))
     else:
