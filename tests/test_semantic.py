@@ -20,9 +20,8 @@ def sample_row():
         "nearby_text": "Meet our rescue dogs.", "markup": '<img alt="A dog in a park.">'})
 
 
-def suggestion(decision="pass", purpose="informative"):
-    return {"decision": decision, "purpose": purpose, "reason": "The alternative conveys the relevant scene.",
-            "evidence": ["The image and name both identify a dog."], "limitations": ""}
+def suggestion(decision="pass"):
+    return {"decision": decision}
 
 
 class SemanticContracts(unittest.TestCase):
@@ -45,26 +44,31 @@ class SemanticContracts(unittest.TestCase):
         self.row.update(control_ref="control_1", control_ax={"available": True, "role": "link", "name": "Adopt a dog"},
                         review={"decision": "issue"}, expected_label="pass", visual_notes={"observation": "prior"},
                         model_assessment={"decision": "pass"})
-        evidence = semantic.context(self.row)
-        self.assertEqual(evidence["alt"], self.row["alt"])
-        self.assertEqual(evidence["control_ax"]["name"], "Adopt a dog")
-        self.assertTrue(evidence["has_control"])
+        evidence, truncated = semantic.context(self.row, self.notes["observation"])
+        self.assertEqual(evidence["accessible_image_name"], self.row["alt"])
+        self.assertEqual(evidence["enclosing_control"]["name"], "Adopt a dog")
+        self.assertEqual(truncated, [])
+        self.assertEqual(set(evidence), {"observed_image", "visible_text", "observation_limitations", "surrounding_text", "enclosing_control", "accessible_image_name"})
         self.assertFalse({"review", "expected_label", "visual_notes", "model_assessment", "findings"} & evidence.keys())
 
-    def test_schema_rejects_unexpected_decisions_and_missing_evidence(self):
-        for value in [suggestion("good"), {**suggestion(), "evidence": []}, {**suggestion(), "confidence": 1.0}]:
+    def test_schema_rejects_unexpected_decisions_and_extra_fields(self):
+        for value in [suggestion("good"), {}, {**suggestion(), "confidence": 1.0}]:
             with self.subTest(value=value), self.assertRaises(ValidationError):
                 semantic.Assessment.model_validate(value)
 
-    def test_cache_changes_with_pixels_alt_context_control_and_prompt(self):
+    def test_cache_changes_with_pixels_name_context_control_and_prompt(self):
         with patch.object(semantic, "_assess_local", return_value=(suggestion(), {"device": "test"})) as model:
             first = semantic.assess(self.path, self.row)
             self.assertFalse(first["cache_hit"])
             self.assertTrue(semantic.assess(self.path, self.row)["cache_hit"])
             self.row["alt"] = "A cat."
+            self.row["markup"] = "<img alt='A cat.'>"
+            self.assertTrue(semantic.assess(self.path, self.row)["cache_hit"])
+            self.row["image_ax"]["name"] = "A cat."
             semantic.assess(self.path, self.row)
             self.row["nearby_text"] = "Updated context"
             semantic.assess(self.path, self.row)
+            self.row["control_ref"] = "control_1"
             self.row["control_ax"] = {"available": True, "role": "button", "name": "Buy"}
             semantic.assess(self.path, self.row)
             self.path.write_bytes(b"changed pixels")
@@ -84,7 +88,7 @@ class SemanticContracts(unittest.TestCase):
         with patch.object(semantic, "_assess_local", return_value=(suggestion(), {})) as model:
             first = semantic.assess(self.path, self.row)
             self.observer.assert_called_once_with(self.path)
-            self.assertEqual(first["context"]["independent_visual_observation"]["scene"], "A dog in a park.")
+            self.assertEqual(first["context"]["observed_image"], "A dog in a park.")
             self.notes["observation"]["scene"] = "A cat on a sofa."
             second = semantic.assess(self.path, self.row)
             self.assertFalse(second["cache_hit"])
@@ -92,7 +96,8 @@ class SemanticContracts(unittest.TestCase):
 
     def test_comparison_stage_has_no_pixels_and_observer_failure_never_becomes_pass(self):
         with patch.object(vision, "_generate_local", return_value=(suggestion(), {})) as generator:
-            semantic._assess_local(self.path, {"alt": "description", "independent_visual_observation": self.notes["observation"]})
+            evidence, _ = semantic.context(self.row, self.notes["observation"])
+            semantic._assess_local(self.path, evidence)
             self.assertIsNone(generator.call_args.args[0])
         self.observer.side_effect = RuntimeError("blind observer failed")
         with patch.object(semantic, "_assess_local") as model:
@@ -112,14 +117,13 @@ class SemanticContracts(unittest.TestCase):
         self.assertTrue(result["human_review_recommended"])
         self.assertEqual(self.row, before)
 
-    def test_missing_evidence_partial_crop_truncation_or_unknown_purpose_cannot_pass(self):
-        variants = [({"image_ax": {"available": False}}, "informative"),
-                    ({"control_ref": "control_1", "control_ax": {"available": False}}, "functional"),
-                    ({"capture_partial": True}, "informative"),
-                    ({"nearby_text": "x" * 2200}, "informative"), ({}, "uncertain")]
-        for changes, purpose in variants:
+    def test_missing_evidence_partial_crop_or_truncation_cannot_pass(self):
+        variants = [{"image_ax": {"available": False}},
+                    {"control_ref": "control_1", "control_ax": {"available": False}},
+                    {"capture_partial": True}, {"nearby_text": "x" * 2200}]
+        for changes in variants:
             row = {**self.row, **changes}
-            with self.subTest(changes=changes), patch.object(semantic, "_assess_local", return_value=(suggestion(purpose=purpose), {})):
+            with self.subTest(changes=changes), patch.object(semantic, "_assess_local", return_value=(suggestion(), {})):
                 result = semantic.assess(self.path, row)
                 self.assertEqual(result["decision"], "uncertain")
                 self.assertTrue(result["human_review_recommended"])
@@ -134,7 +138,7 @@ class SemanticContracts(unittest.TestCase):
                     self.assertIn("Experimental", result["notice"])
 
     def test_invalid_or_failed_model_call_is_not_cached_and_never_uses_paid_provider(self):
-        for response in [RuntimeError("model unavailable"), ({"decision": "pass"}, {})]:
+        for response in [RuntimeError("model unavailable"), ({"decision": "invalid"}, {})]:
             with patch.object(vision, "_observe_openai") as paid:
                 with patch.object(semantic, "_assess_local", side_effect=response if isinstance(response, Exception) else None,
                                   return_value=response if not isinstance(response, Exception) else None):
@@ -171,7 +175,8 @@ class SemanticContracts(unittest.TestCase):
     def test_report_keeps_and_escapes_model_browser_and_human_results(self):
         run = storage.new_run("demo://test", 1)
         run["images"] = [self.row]
-        value = suggestion("issue"); value["reason"] = '<script>bad()</script>'
+        value = suggestion("issue")
+        self.notes["observation"]["scene"] = "<script>bad()</script>"
         with patch.object(semantic, "_assess_local", return_value=(value, {})):
             self.row["model_assessment"] = semantic.assess(self.path, self.row)
         self.row["review"] = {"decision": "pass"}
@@ -181,6 +186,10 @@ class SemanticContracts(unittest.TestCase):
         self.assertIn("&lt;script&gt;", report)
         self.assertNotIn("<script>", report)
         self.assertEqual(facts.summary(run)["model_issue"], 1)
+        self.assertIn("Decision-only comparison", report)
+        # Existing saved assessments used a different output schema.
+        self.row["model_assessment"]["assessment"]["reason"] = "Old explanation"
+        self.assertIn("Earlier explanation-based assessment: Old explanation", html_report(run))
 
 
 if __name__ == "__main__":

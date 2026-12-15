@@ -12,8 +12,7 @@ class InterfaceTests(unittest.TestCase):
     def test_context_assessment_displays_suggestion_without_saving_a_human_label(self):
         with TemporaryDirectory() as tmp, patch.object(storage, 'RUNS', Path(tmp)):
             run = capture.scan(markup=demo.page(), capture_limit=2)
-            value = {'decision': 'issue', 'purpose': 'informative', 'reason': 'The description contradicts the visible scene.',
-                     'evidence': ['The visible illustration shows mountains.'], 'limitations': ''}
+            value = {'decision': 'issue'}
             notes = {'observation': {'scene': 'A mountain illustration.', 'visible_text': [], 'limitations': ''},
                      'provenance': {'test': True}}
             with patch.object(capture, 'scan_in_worker', return_value=run), patch.object(vision, 'observe', return_value=notes), patch.object(semantic, '_assess_local', return_value=(value, {'device': 'test'})) as model:

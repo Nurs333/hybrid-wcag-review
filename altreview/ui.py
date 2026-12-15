@@ -34,14 +34,23 @@ def _model_assessment(row):
         return
     assessment = result["assessment"]
     st.markdown(f'**Suggested content decision: {result["decision"]} · experimental**')
-    if result.get("visual_observation"):
-        st.caption("Independent pixel-only observation: " + result["visual_observation"]["observation"]["scene"])
-    st.write(assessment["reason"])
-    st.caption(f'Model-inferred purpose: {assessment["purpose"]}. This purpose has not been independently verified.')
-    for evidence in assessment["evidence"]:
-        st.write("• " + evidence)
-    if assessment["limitations"]:
-        st.caption(assessment["limitations"])
+    observation = result.get("visual_observation", {}).get("observation", {})
+    if observation:
+        st.caption("Independent pixel-only observation: " + observation["scene"])
+        if observation["visible_text"]:
+            st.caption("Observed text: " + ", ".join(observation["visible_text"]))
+        if observation["limitations"]:
+            st.caption(observation["limitations"])
+    if "reason" in assessment:
+        st.caption("Saved assessment from the earlier explanation-based prompt. Reassess to use the current decision-only model.")
+        st.write(assessment["reason"])
+        st.caption(f'Model-inferred purpose: {assessment["purpose"]}. This purpose has not been independently verified.')
+        for evidence in assessment["evidence"]:
+            st.write("• " + evidence)
+        if assessment["limitations"]:
+            st.caption(assessment["limitations"])
+    else:
+        st.caption(f'Raw Qwen decision: {assessment["decision"]}. The comparison returns a decision only; inspect the independent observations and browser context above.')
     for reason in result["routing_reasons"]:
         st.warning(reason)
     if result["human_review_recommended"]:
@@ -91,7 +100,7 @@ def _inspector(run, row):
             st.code(row.get("markup", ""), language="html")
     st.divider()
     st.subheader("Experimental description assessment")
-    st.caption("Qwen first describes pixels without seeing the alt. A separate comparison uses those unverified observations, the captured name, alt, caption, nearby text, and enclosing control to suggest issue, pass, or uncertain. Suggestions can be wrong and do not override browser findings or your decision.")
+    st.caption("Qwen first describes pixels without seeing the alt. A separate comparison uses those unverified observations, the computed accessible name, caption, nearby text, and enclosing control to return only issue, pass, or uncertain. Suggestions can be wrong and do not override browser findings or your decision.")
     if st.button("Assess this image and its alternative", disabled=not row.get("capture_file"), type="primary"):
         try:
             with st.spinner("Observing the pixels, then comparing their description with the alternative and context…"):

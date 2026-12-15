@@ -23,7 +23,11 @@ def html_report(run):
         notes = f'<h3>Unverified model observations</h3><pre>{escape(json.dumps(visual, ensure_ascii=False, indent=2))}</pre>' if visual else ""
         model = row.get("model_assessment")
         if model:
-            notes += f'<h3>Experimental content suggestion: {escape(model["decision"])}</h3><p>{escape(model["assessment"]["reason"])}</p>'
+            notes += f'<h3>Experimental content suggestion: {escape(model["decision"])}</h3>'
+            if "reason" in model["assessment"]:
+                notes += f'<p>Earlier explanation-based assessment: {escape(model["assessment"]["reason"])}</p>'
+            else:
+                notes += f'<p>Raw Qwen decision: {escape(model["assessment"]["decision"])}. Decision-only comparison.</p>'
             notes += f'<p>Human review recommended: {escape(str(model["human_review_recommended"]))}. No reviewer assigned automatically.</p>'
             notes += f'<pre>{escape(json.dumps(model, ensure_ascii=False, indent=2))}</pre>'
         if row.get("model_assessment_error"):

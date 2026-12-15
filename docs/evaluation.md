@@ -16,7 +16,7 @@ This is a public regression suite, not proof of unseen generalization. It does n
 
 The tests render real Chromium fixtures for title alternatives, hidden ARIA label references, CSS-generated link names, sibling versus descendant captions, missing names, decorative empty alt, filename alts, hidden capture budgeting, and complete bounded inventory. Streamlit AppTest exercises demo loading, filtering, inspection, and saved optional decisions. Additional tests cover output escaping, unknown evidence, private-address rejection, storage traversal, observation cache identity, and provider failure behavior.
 
-Mocked observer and semantic-assessor tests verify integration contracts only. They do not measure model accuracy. Assessor coverage includes prompt input isolation, alt/context-aware caching, structural disagreement routing, partial/missing evidence, schema errors, batch checkpointing, continued processing after failures, report escaping, and Streamlit display without creating human labels. CI runs these tests and the pinned offline ACT fixtures without any API key or model download.
+Mocked observer and semantic-assessor tests verify integration contracts only. They do not measure model accuracy. Assessor coverage includes prompt input isolation, computed-name/context-aware caching, structural disagreement routing, partial/missing evidence, schema errors, batch checkpointing, continued processing after failures, report escaping, and Streamlit display without creating human labels. CI runs these tests and the pinned offline ACT fixtures without any API key or model download.
 
 ## Visual assistant
 
@@ -36,4 +36,17 @@ A future semantic benchmark should use independently labeled image-plus-page-con
 
 The blind scene description identified mountains and a sun, but its text-label guesses were hallucinated; the comparison also made unsupported claims about a blank/abstract image and produced some incomplete phrases at length limits. The model's taxonomy and explanation are not verified just because JSON validates. These two reused demo cases informed development, have descriptive headings, and establish no independent accuracy or generalization score.
 
-An earlier 120-second comparison attempt ended with incomplete JSON. The final comparison contract uses a shorter response schema, a 320-token budget, and a 180-second generation allowance; the pixel-only observer retains its original limits. Software tests validate failure handling, not reliable semantic judgment.
+An earlier 120-second comparison attempt ended with incomplete JSON. The previous explanation-based comparison contract used a shorter response schema, a 320-token budget, and a 180-second generation allowance; the pixel-only observer retains its original limits. Software tests validate failure handling, not reliable semantic judgment.
+
+## Compact decision experiment
+
+Two public [W3C ACT descriptive-name examples (qt1vmo)](https://www.w3.org/WAI/standards-guidelines/act/rules/qt1vmo/#test-cases) use the same W3C logo with matching or misleading alternative names. We reproduced those two simple image elements using the pinned logo asset and captured identical pixels for both. The observer recognized W3C in both cases. Four comparison designs were tried on these same development examples:
+
+| Comparison design | W3C logo (expected pass) | ERCIM logo (expected issue) |
+| --- | --- | --- |
+| Original explanation-based prompt | pass | pass |
+| Shorter prompt, explanation-based output | invalid JSON | invalid JSON |
+| Decision only, full context | uncertain | uncertain |
+| Decision only, compact input (current) | pass | issue |
+
+The compact prompt reduces the comparison output budget from 320 to 40 tokens and supplies selected context in place of raw markup and duplicated names. These are two reused development cases, not an independent accuracy benchmark. A decision-only output removes the model's generated explanation; the independent observation, computed browser names, exact input and review recommendation remain visible. See [recorded results](compact-decision-smoke.json). This change does not establish performance on functional, decorative or complex images.
